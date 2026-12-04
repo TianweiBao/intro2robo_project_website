@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Eye-in-Hand RGB-D Pick-and-Pour with Transparent Labware</title>
+<meta name="description" content="A 6-DoF arm picks a water-filled tube out of a rack and pours it into a dish using only a wrist RGB-D camera. Trained in simulation; 116 of 120 held-out episodes succeed.">
+<meta property="og:title" content="Learning Eye-in-Hand RGB-D Pick-and-Pour with Transparent Labware">
+<meta property="og:description" content="A wrist-camera robot policy that picks up a clear tube of water and pours it into a dish. Trained in MuJoCo with a privileged teacher and DAgger.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tianweibao.github.io/intro2robo_project_website/">
+<meta property="og:image" content="https://tianweibao.github.io/intro2robo_project_website/assets/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="A robot arm in simulation pouring water from a clear tube into a dish, with the wrist-camera view inset">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://tianweibao.github.io/intro2robo_project_website/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Cpath d='M11 7h10v3h-1.5v13a3.5 3.5 0 0 1-7 0V10H11z' fill='%23FBD45B'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<script type="importmap">
+{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">Eye-in-Hand Pick&nbsp;&amp;&nbsp;Pour</a>
+    <nav aria-label="Sections">
+      <a href="#sees">What it sees</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#videos">Videos</a>
+      <a href="#parts">3D parts</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ============================== HERO ============================== -->
+<section class="hero">
+  <div class="wrap">
+    <h1>Learning Eye-in-Hand RGB-D Pick-and-Pour with Transparent Labware in Simulation</h1>
+    <dl class="meta">
+      <dt>Authors</dt><dd>Tianwei Bao, Connor Nieh, and Alec Cambre</dd>
+      <dt>Affiliation</dt><dd>Duke University, Mechanical Engineering and Materials Science</dd>
+      <dt>Course</dt><dd>Intro to Robotics, final project, 2026</dd>
+      <dt>Code</dt><dd><a href="https://github.com/TianweiBao/intro2robo_final">github.com/TianweiBao/intro2robo_final</a></dd>
+      <dt>Videos</dt><dd><a href="#videos">more episodes ↓</a></dd>
+    </dl>
+  </div>
+
+  <div class="wrap wide">
+    <figure class="hero-video">
+      <div class="video-frame">
+        <video id="hero-video" src="assets/video/hero.mp4" poster="assets/video/hero.webp" muted loop playsinline preload="auto"
+               aria-label="The learned policy picking a water tube from each of the three rack slots and pouring it into the dish"></video>
+        <span class="inset-label" aria-hidden="true">Wrist camera</span>
+        <button class="video-toggle" id="hero-toggle" type="button" aria-label="Pause video">
+          <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="readout" id="hero-readout" aria-hidden="true">
+        <div class="readout-slot"><span class="k">Rack slot</span> <span class="slot-dots"><i></i><i></i><i></i></span></div>
+        <ol class="phase-steps">
+          <li data-phase="0">Grasp</li><li data-phase="1">Lift</li><li data-phase="2">Transfer</li><li data-phase="3">Pour</li>
+        </ol>
+        <div class="readout-nums">
+          <span><span class="k">Poured</span> <b data-k="poured">0%</b></span>
+          <span><span class="k">Spilled</span> <b data-k="spill">0%</b></span>
+        </div>
+      </div>
+      <figcaption>The learned policy on three held-out scenes, one per rack slot, in real time. It acts only on the wrist camera
+        (inset) and its joint encoders; the outside camera is for you.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================== SUMMARY ============================== -->
+<section class="summary">
+  <div class="wrap">
+    <p class="lede">A 6-DoF arm has to find an uncapped tube of water in a rack, pull it out, carry it to a dish and pour it, seeing
+      the world <em>only</em> through an RGB-D camera on its wrist. Depth cameras barely register clear plastic or water. We train a policy for the
+      whole sequence in simulation: a teacher that sees the true state learns the task first, and a camera-only student learns
+      from it.</p>
+    <div class="stats">
+      <div class="stat"><div class="stat-v">116<span>/120</span></div><div class="stat-l">held-out episodes completed by the camera-only student
+        <span class="muted">(teacher with true state: 119)</span></div></div>
+      <div class="stat"><div class="stat-v">0.7<span>%</span></div><div class="stat-l">of the water spilled on average, with randomized appearance</div></div>
+      <div class="stat"><div class="stat-v">0</div><div class="stat-l">dropped tubes or collisions by the student in 120 held-out episodes</div></div>
+      <div class="stat"><div class="stat-v">5.9<span> s</span></div><div class="stat-l">average time from first look to finished pour</div></div>
+    </div>
+    <p class="note">All results are from simulation (MuJoCo). The policy has not been run on the real arm yet.</p>
+  </div>
+</section>
+
+<!-- ============================== TASK ============================== -->
+<section id="task">
+  <div class="wrap">
+    <p class="eyebrow">The task</p>
+    <h2>Grasp, lift, transfer, pour</h2>
+    <ol class="phases">
+      <li><span class="num">1</span><b>Grasp</b> Find the tube in whichever of the three slots it is in, and close on it from the side.</li>
+      <li><span class="num">2</span><b>Lift</b> Pull it straight up and clear of the rack, held only by friction.</li>
+      <li><span class="num">3</span><b>Transfer</b> Carry it to the dish, which is out of the camera's view for most of the way.</li>
+      <li><span class="num">4</span><b>Pour</b> Roll the wrist until the water flows into the dish.</li>
+    </ol>
+    <p class="success-rule"><b>Success</b> means at least 80% of the water is in the dish, at most 10% is spilled, and the tube is still in the gripper,
+      within 13.5 seconds.</p>
+
+    <div class="task-grid">
+      <figure class="card-img"><img src="assets/img/closeup_t14_v0.webp" alt="Gripper closing on the tube in the rack from the side, with the RGB-D camera on a bracket above it" loading="lazy" width="600" height="600">
+        <figcaption>Side grasp. The RGB-D camera sits on a bracket above the gripper, tilted 18° toward the fingers.</figcaption></figure>
+      <figure class="card-img"><img src="assets/img/closeup_t20_v1.webp" alt="Gripper lifting the tube out of the rack, pitched slightly downward" loading="lazy" width="600" height="600">
+        <figcaption>Lift. The gripper is pitched 15° down, which keeps the wrist joint away from its limit and lets one wrist roll do the pour.</figcaption></figure>
+      <dl class="specs">
+        <dt>Robot</dt><dd>AgileX PiPER-X, 6-DoF, parallel two-finger gripper</dd>
+        <dt>Only camera</dt><dd>Orbbec Gemini 305 RGB-D on the wrist, 256×160 RGB and depth</dd>
+        <dt>Also gets</dt><dd>13 numbers of proprioception: gripper pose, opening, joint angles</dd>
+        <dt>Outputs</dt><dd>At 10 Hz: gripper motion (x, y, z, yaw, wrist roll) and open/close, turned into joint angles by inverse kinematics</dd>
+        <dt>Labware</dt><dd>50 mL tube with 24–36 mL of water, 3-slot rack, 70 mm dish, all 3D-printable</dd>
+        <dt>Varies per scene</dt><dd>Which slot, rack and dish pose (±4 cm, ±10°), water volume, tube mass and friction</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== VIEWER ============================== -->
+<section id="sees">
+  <div class="wrap">
+    <p class="eyebrow">Interactive</p>
+    <h2>See what the robot sees</h2>
+    <p class="section-lede">Drag through one held-out episode. Left is an outside camera, for illustration only. Right is what the policy
+      actually receives each step: a 256×160 wrist image and its depth. Gray depth pixels are invalid. Switch to <em>perfect depth</em>
+      to see what the sensor misses.</p>
+
+    <div class="viewer bleed" id="viewer">
+      <div class="viewer-main">
+        <img id="v-ext" src="assets/scrub/slot2/ext_00.webp" alt="Outside view of the robot at the selected step" width="960" height="540">
+        <span class="viewer-tag">Outside camera <span class="muted">(not seen by the policy)</span></span>
+      </div>
+      <div class="viewer-side">
+        <div class="pane">
+          <div class="pane-head"><span>Wrist RGB</span><span class="muted">policy input</span></div>
+          <div class="sprite" id="v-rgb" role="img" aria-label="Wrist RGB image at the selected step"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-head">
+            <span>Wrist depth</span>
+            <span class="seg" role="group" aria-label="Depth source">
+              <button type="button" id="v-depth-sensor" aria-pressed="true">Sensor</button>
+              <button type="button" id="v-depth-ideal" aria-pressed="false">Perfect</button>
+            </span>
+          </div>
+          <div class="sprite" id="v-depth" role="img" aria-label="Wrist depth image at the selected step"></div>
+          <div class="depth-key" aria-hidden="true">
+            <span class="ramp"></span><span class="ramp-l">5 cm</span><span class="ramp-r">70 cm</span>
+            <span class="invalid-sw"></span><span>no valid depth</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="viewer-controls">
+        <button type="button" class="play" id="v-play" aria-label="Play">
+          <svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+        </button>
+        <div class="scrub">
+          <input type="range" id="v-slider" min="0" max="58" value="0" step="1" aria-label="Episode step">
+          <div class="timeline" id="v-timeline"></div>
+        </div>
+        <div class="viewer-nums" aria-live="polite">
+          <span><span class="k">Time</span> <b id="v-time">0.0 s</b></span>
+          <span><span class="k">Poured</span> <b id="v-poured">0%</b></span>
+          <span><span class="k">Spilled</span> <b id="v-spill">0%</b></span>
+        </div>
+      </div>
+      <p class="viewer-note" id="v-note"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== WHY HARD ============================== -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Why this is hard</p>
+    <h2>Three problems at once</h2>
+    <div class="cards3">
+      <article class="card">
+        <h3>The tube is transparent</h3>
+        <p>Stereo depth cameras return holes and noise on clear plastic and on water, so depth is worst exactly where the policy needs it.
+          Our sensor model drops 48–90% of tube and water pixels and adds 12–28 mm of noise to the rest.</p>
+      </article>
+      <article class="card">
+        <h3>The view moves, and it's partial</h3>
+        <p>From the ready pose the wrist camera sees both the rack and the dish. Once the gripper closes on the tube, the dish leaves the frame
+          for most of the lift and carry, so the policy has to remember where it is.</p>
+      </article>
+      <article class="card">
+        <h3>The policy steers its own camera</h3>
+        <p>A small tracking error changes what the camera sees next, which leads to views no demonstration contains. Copying the teacher's
+          demonstrations alone (behavior cloning) succeeded in only 5 of 24 validation episodes.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== METHOD ============================== -->
+<section id="method">
+  <div class="wrap">
+    <p class="eyebrow">How it learns</p>
+    <h2>A teacher that cheats, a student that can't</h2>
+    <p class="section-lede">Training happens entirely in simulation, in three stages. The first two do the work. The third did not help, and we say so.</p>
+
+    <ol class="pipeline">
+      <li class="stage">
+        <span class="stage-n">Stage 1</span>
+        <h3>Privileged teacher</h3>
+        <p>PPO on a 48-number state: true positions of the tube, rack and dish, the tube's tilt, task progress. Warm-started from 120 scripted
+          demonstrations.</p>
+        <p class="stage-out"><b>100%</b> validation success after 147k steps</p>
+      </li>
+      <li class="stage">
+        <span class="stage-n">Stage 2</span>
+        <h3>Camera-only student</h3>
+        <p>DAgger: the student drives more and more, and the teacher labels every state it visits. The image encoder is retrained twice on data
+          that includes the student's own views.</p>
+        <p class="stage-out"><b>5/24 → 22/24</b> on validation, the policy we evaluate</p>
+      </li>
+      <li class="stage stage-muted">
+        <span class="stage-n">Stage 3</span>
+        <h3>PPO with the teacher's critic</h3>
+        <p>Fine-tune the student's actor with reinforcement learning, using a critic that sees the true state.</p>
+        <p class="stage-out"><b>No gain.</b> Validation never beat its starting 22/24</p>
+      </li>
+    </ol>
+
+    <h3 class="sub">The student network</h3>
+    <div class="arch-scroll bleed">
+      <svg class="arch" viewBox="0 0 960 356" role="img" aria-labelledby="arch-t arch-d">
+        <title id="arch-t">Student policy architecture</title>
+        <desc id="arch-d">A wrist RGB-D image goes through a ResNet-18 encoder with spatial softmax to a 128-number feature. A GRU memory combines it with
+          proprioception and the previous action. An MLP actor outputs a 6-number action at 10 Hz, which inverse kinematics turns into joint
+          targets. During training only, an object head and a memory head add supervision from simulator ground truth.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="#555"/></marker>
+        </defs>
+        <!-- input -->
+        <g class="a-box"><rect x="10" y="40" width="150" height="120" rx="4"/>
+          <text x="85" y="66" class="a-t">Wrist RGB-D</text>
+          <text x="85" y="88" class="a-s">256×160, 5 channels:</text>
+          <text x="85" y="106" class="a-s">RGB, depth,</text>
+          <text x="85" y="124" class="a-s">depth-valid mask</text>
+          <text x="85" y="146" class="a-s">every 0.1 s</text></g>
+        <path d="M160 100H198" class="a-line" marker-end="url(#ah)"/>
+        <!-- encoder -->
+        <g class="a-box a-key"><rect x="200" y="40" width="180" height="120" rx="4"/>
+          <text x="290" y="66" class="a-t">Image encoder</text>
+          <text x="290" y="88" class="a-s">ResNet-18 + FPN, stride 4</text>
+          <text x="290" y="106" class="a-s">GroupNorm, CoordConv</text>
+          <text x="290" y="124" class="a-s">32-keypoint spatial softmax</text>
+          <text x="290" y="146" class="a-s">→ 128-D feature</text></g>
+        <path d="M380 100H428" class="a-line" marker-end="url(#ah)"/>
+        <!-- gru -->
+        <g class="a-box a-key"><rect x="430" y="40" width="150" height="120" rx="4"/>
+          <text x="505" y="66" class="a-t">GRU memory</text>
+          <text x="505" y="88" class="a-s">256-D hidden state</text>
+          <text x="505" y="106" class="a-s">carried across</text>
+          <text x="505" y="124" class="a-s">the whole episode</text></g>
+        <path d="M580 100H628" class="a-line" marker-end="url(#ah)"/>
+        <!-- actor -->
+        <g class="a-box"><rect x="630" y="40" width="130" height="120" rx="4"/>
+          <text x="695" y="66" class="a-t">MLP actor</text>
+          <text x="695" y="88" class="a-s">6-D action:</text>
+          <text x="695" y="106" class="a-s">Δx Δy Δz Δyaw</text>
+          <text x="695" y="124" class="a-s">Δroll, gripper</text></g>
+        <path d="M760 100H808" class="a-line" marker-end="url(#ah)"/>
+        <g class="a-box"><rect x="810" y="40" width="140" height="120" rx="4"/>
+          <text x="880" y="66" class="a-t">Inverse kinematics</text>
+          <text x="880" y="88" class="a-s">joint targets,</text>
+          <text x="880" y="106" class="a-s">5 substeps at 50 Hz</text></g>
+        <!-- proprio into GRU -->
+        <text x="505" y="18" class="a-s a-in">proprioception (13-D), previous action</text>
+        <path d="M505 24V38" class="a-line" marker-end="url(#ah)"/>
+        <!-- training-only -->
+        <rect x="185" y="200" width="590" height="146" rx="4" class="a-train"/>
+        <text x="480" y="334" class="a-s a-train-t">Training only: supervision from the simulator's ground truth</text>
+        <g class="a-box a-head"><rect x="205" y="222" width="170" height="80" rx="4"/>
+          <text x="290" y="246" class="a-t a-small">Object-head targets</text>
+          <text x="290" y="266" class="a-s">tube, dish, rack position</text>
+          <text x="290" y="284" class="a-s">in camera frame + visible?</text></g>
+        <g class="a-box a-head"><rect x="420" y="222" width="170" height="80" rx="4"/>
+          <text x="505" y="246" class="a-t a-small">Memory-head targets</text>
+          <text x="505" y="266" class="a-s">dish, tube position, poured</text>
+          <text x="505" y="284" class="a-s">fraction, phase, every step</text></g>
+        <path d="M290 160V220" class="a-line a-dash" marker-end="url(#ah)"/>
+        <path d="M505 160V220" class="a-line a-dash" marker-end="url(#ah)"/>
+        <g class="a-box a-head"><rect x="630" y="222" width="130" height="80" rx="4"/>
+          <text x="695" y="246" class="a-t a-small">Teacher action</text>
+          <text x="695" y="266" class="a-s">target for the actor</text>
+          <text x="695" y="284" class="a-s">(DAgger)</text></g>
+        <path d="M695 220V162" class="a-line a-dash" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+    <ul class="choices">
+      <li><b>Depth validity as an input.</b> The encoder is told which depth pixels are missing, instead of having to guess that a zero means "no reading".</li>
+      <li><b>Encoder refreshes.</b> Twice during DAgger, the encoder is retrained on all collected episodes, including the student's own rollouts, whose viewpoints the teacher never produced.</li>
+      <li><b>Memory with a job.</b> A memory head forces the GRU to keep estimating the dish and tube positions at every step, including while they are out of view.</li>
+    </ul>
+
+    <h3 class="sub">Randomized so it can't memorize one scene</h3>
+    <div class="dr-strip" aria-label="Six randomized wrist-camera views at the start of an episode">
+      <img src="assets/img/dr0_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+      <img src="assets/img/dr1_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+      <img src="assets/img/dr2_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+      <img src="assets/img/dr3_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+      <img src="assets/img/dr4_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+      <img src="assets/img/dr5_rgb0.webp" alt="" loading="lazy" width="256" height="160">
+    </div>
+    <p class="caption">Wrist views at the start of six randomized held-out scenes. Lighting, colors, transparency, image contrast, the camera's mount (±8 mm, ±2°) and
+      field of view, and the depth noise all change from scene to scene, in training and in the randomized test suite.</p>
+
+    <div class="details-group">
+      <details>
+        <summary>Grasp and action space</summary>
+        <div class="details-body">
+          <p>At 10 Hz the policy outputs <code>[Δx, Δy, Δz, Δψ, Δφ, g] ∈ [−1, 1]⁶</code>: a Cartesian step of up to 22 mm per axis, changes in
+            approach yaw ψ and wrist roll φ of up to 0.20 and 0.18 rad, and an absolute gripper command. The gripper orientation is not free:
+            a level side grasp pushes the PiPER-X wrist (<i>joint4</i>) close to its ±89° limit at bench height, so the approach is pitched a fixed
+            15° downward and rotated about the finger-closing axis. That keeps the finger pads vertical on the tube, leaves 20°–40° of margin on
+            <i>joint4</i> across the three slots, and makes pouring a single rotation of the last joint. A damped least-squares IK solver converts each
+            target pose to joint angles, with at most 0.35 rad of joint change per step.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Pouring model</summary>
+        <div class="details-body">
+          <p>Simulating free-surface water is too slow for reinforcement learning, so pouring is analytical. For a tube of inner radius
+            r = 13.5 mm and depth D = 114 mm, water reaches the rim once the tilt exceeds θ<sub>pour</sub> = arctan((D − h(V)) / r), where h(V) is the
+            resting water height. Past that angle it flows at up to 18 mL/s, leaves the lowest point of the rim, and falls ballistically. Water landing
+            inside the dish counts as poured; anything else is spilled. The tube is a free body held only by friction; there is no weld when grasped.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Randomization ranges</summary>
+        <div class="details-body table-scroll">
+          <table class="tbl">
+            <thead><tr><th>Parameter</th><th>Range</th></tr></thead>
+            <tbody>
+              <tr class="grp"><td colspan="2">Scene and physics (all stages)</td></tr>
+              <tr><td>Occupied slot</td><td>one of three</td></tr>
+              <tr><td>Rack and dish pose</td><td>±4 cm, ±10° yaw, each</td></tr>
+              <tr><td>Water volume</td><td>24–36 mL</td></tr>
+              <tr><td>Tube mass, friction</td><td>×[0.75, 1.30], ×[0.80, 1.25]</td></tr>
+              <tr><td>Action delay</td><td>100 ms with probability 0.1</td></tr>
+              <tr><td>Proprioceptive noise (σ)</td><td>1.5 mm; 0.004–0.006 rad</td></tr>
+              <tr class="grp"><td colspan="2">Appearance and camera (stages 2–3)</td></tr>
+              <tr><td>Light intensity, position</td><td>×[0.6, 1.4], ±0.35 m</td></tr>
+              <tr><td>Surface colors</td><td>±0.12 per channel</td></tr>
+              <tr><td>Tube, water opacity</td><td>[0.26, 0.52], [0.12, 0.32]</td></tr>
+              <tr><td>Image contrast, brightness</td><td>×[0.82, 1.18], ±0.08</td></tr>
+              <tr><td>Camera mount offset</td><td>±8 mm, ±2°</td></tr>
+              <tr><td>Camera vertical field of view</td><td>±2°</td></tr>
+              <tr class="grp"><td colspan="2">Depth sensor (stages 2–3)</td></tr>
+              <tr><td>Minimum / maximum range</td><td>4.5–7.0 cm / 1.2 m</td></tr>
+              <tr><td>Scale, offset</td><td>±1.5%, ±2.5 mm</td></tr>
+              <tr><td>Noise σ(z) = 0.6 mm + k z²</td><td>k ∈ [0.006, 0.016]</td></tr>
+              <tr><td>Dropout at depth edges</td><td>30–65%</td></tr>
+              <tr><td>Random holes elsewhere</td><td>0.5–3.5%</td></tr>
+              <tr><td>Tube and water dropout, noise</td><td>48–90%, 12–28 mm</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details>
+        <summary>Training details</summary>
+        <div class="details-body table-scroll">
+          <table class="tbl">
+            <tbody>
+              <tr class="grp"><td colspan="2">Stage 1: privileged teacher</td></tr>
+              <tr><td>Network</td><td>MLP 3×256, LayerNorm</td></tr>
+              <tr><td>Warm start</td><td>behavior cloning, 120 demos, 120 epochs</td></tr>
+              <tr><td>Envs × rollout</td><td>16 × 256</td></tr>
+              <tr><td>γ, λ<sub>GAE</sub>, clip</td><td>0.99, 0.95, 0.15</td></tr>
+              <tr><td>Environment steps</td><td>147,456 (36 updates)</td></tr>
+              <tr class="grp"><td colspan="2">Stage 2: encoder pretraining and DAgger</td></tr>
+              <tr><td>Encoder pretraining</td><td>65 epochs, AdamW, 10⁻³</td></tr>
+              <tr><td>DAgger rounds</td><td>10 (round 1 = behavior cloning)</td></tr>
+              <tr><td>Episodes</td><td>180, then +32 per round (≤ 468)</td></tr>
+              <tr><td>Teacher-action probability β</td><td>0.55 · 0.65<sup>r−2</sup>, then 0 in rounds 9–10</td></tr>
+              <tr><td>Encoder refresh</td><td>rounds 4 and 7, 12 epochs</td></tr>
+              <tr><td>Wall time</td><td>under 4 minutes on one RTX 5090</td></tr>
+              <tr class="grp"><td colspan="2">Stage 3: PPO with privileged critic</td></tr>
+              <tr><td>Envs × rollout</td><td>8 × 160</td></tr>
+              <tr><td>LR actor / critic / encoder</td><td>10⁻⁵ / 1.5×10⁻⁴ / 0</td></tr>
+              <tr><td>Updates</td><td>32 (about 41k environment steps)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RESULTS ============================== -->
+<section id="results">
+  <div class="wrap">
+    <p class="eyebrow">Results</p>
+    <h2>Close to the teacher, without seeing the state</h2>
+    <p class="section-lede">Two held-out suites of 60 episodes (20 per slot), on scenes kept separate from those used for validation during training. <b>Randomized</b> applies
+      every randomization above. <b>Nominal</b> fixes lighting, colors and the camera mount, but keeps the pose, dynamics and noise randomization, and
+      still drops 55% of the tube's depth pixels.</p>
+
+    <div class="table-scroll">
+      <table class="tbl results-tbl">
+        <thead>
+          <tr><th rowspan="2">Policy (input)</th><th colspan="2">Randomized suite</th><th colspan="2">Nominal suite</th></tr>
+          <tr><th>Success</th><th>Poured / spilled</th><th>Success</th><th>Poured / spilled</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Teacher <span class="muted">(true state)</span></td>
+            <td><b>59/60</b> <span class="ci">91–100%</span></td><td>93.6% / 0.1%</td>
+            <td><b>60/60</b> <span class="ci">94–100%</span></td><td>95.1% / 0.1%</td></tr>
+          <tr class="hl"><td>Student <span class="muted">(wrist RGB-D)</span></td>
+            <td><b>58/60</b> <span class="ci">89–99%</span></td><td>93.4% / 0.7%</td>
+            <td><b>58/60</b> <span class="ci">89–99%</span></td><td>94.4% / 0.8%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">Small gray numbers are 95% Wilson intervals on the success rate. They overlap, so the student is close to the teacher
+      but not shown to match it. 54 and 55 of the student's 60 episodes spill no water at all. Neither policy hit the bench or the rack.</p>
+
+    <h3 class="sub">Training, stage by stage</h3>
+    <div class="legend bleed" aria-hidden="true">
+      <span><i class="lk" style="--c:var(--s1)"></i>success</span>
+      <span><i class="lk" style="--c:var(--s2)"></i>water poured</span>
+      <span><i class="lk" style="--c:var(--s3)"></i>water spilled</span>
+      <span><i class="lk-dash"></i>encoder refresh</span>
+    </div>
+    <div class="multiples bleed">
+      <figure class="chart" id="ch-teacher"><figcaption><b>Stage 1 · teacher (PPO)</b><span>validation, 24 episodes</span></figcaption></figure>
+      <figure class="chart" id="ch-dagger"><figcaption><b>Stage 2 · student (DAgger)</b><span>round 1 is behavior cloning alone</span></figcaption></figure>
+      <figure class="chart" id="ch-ppo"><figcaption><b>Stage 3 · PPO with teacher's critic</b><span>never beats its start</span></figcaption></figure>
+    </div>
+    <p class="caption">The teacher is already at 83% at its first evaluation, thanks to the scripted warm start. Behavior cloning alone gets the student
+      to 5 of 24; on-policy data takes it to 79% within two rounds and 22 of 24 by round 10, when the student acts entirely on its own. Stage 3's selection
+      rule picked the checkpoint saved before any policy update, so the evaluated policy is, in effect, the Stage 2 student.</p>
+    <details class="data-table"><summary>Show training data as a table</summary><div class="table-scroll" id="tbl-training"></div></details>
+
+    <h3 class="sub">How much does it lean on depth, and on the camera mount?</h3>
+    <div class="multiples two bleed">
+      <figure class="chart" id="ch-depth"><figcaption><b>Changing the depth input</b><span>success on the 60 randomized scenes</span></figcaption></figure>
+      <figure class="chart" id="ch-mount"><figcaption><b>Scaling camera-mount error</b><span>1× = training range, ±8 mm and ±2°</span></figcaption></figure>
+    </div>
+    <p class="caption"><b>Depth:</b> deleting every tube and water pixel from depth changes nothing (59/60); the policy finds the tube from color and from depth
+      elsewhere in the scene. Dropping depth entirely costs more (49/60: five missed grasps, three tipped tubes), though the network never saw that in
+      training. <b>Mount:</b> inside the training range the policy is robust; at 2× success falls to 43/60 and at 3× to 24/60, mostly before or during
+      the grasp. On hardware, the camera bracket has to be built and calibrated within about ±8 mm and ±2°.</p>
+    <details class="data-table"><summary>Show stress tests as a table</summary><div class="table-scroll" id="tbl-stress"></div></details>
+
+    <h3 class="sub">Where it fails</h3>
+    <div class="fail-grid">
+      <div class="table-scroll">
+        <table class="tbl">
+          <thead><tr><th>Student</th><th>Randomized</th><th>Nominal</th></tr></thead>
+          <tbody>
+            <tr><td>Success, slot 1 / 2 / 3</td><td>19 / 19 / 20</td><td>20 / 19 / 19</td></tr>
+            <tr><td>Failure: spilled &gt; 20%, stopped early</td><td>1</td><td>1</td></tr>
+            <tr><td>Failure: poured &gt; 80% but spilled 10–20%</td><td>1</td><td>1</td></tr>
+            <tr><td>Failure: grasp, drop, tip or collision</td><td>0</td><td>0</td></tr>
+            <tr><td>Closest approach to a joint limit</td><td>9.0°</td><td>8.9°</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>All four failures happen during the pour, after a clean grasp, lift and carry. We expected them to come from a wrong memory of where the dish
+        is, but that explains only one: the other three had dish estimates within the range of successful episodes. The likely cause is where and how
+        fast the wrist starts to roll, which we have not isolated. <a href="#videos">One of them is in the videos below.</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== VIDEOS ============================== -->
+<section id="videos">
+  <div class="wrap">
+    <p class="eyebrow">Videos</p>
+    <h2>More held-out episodes</h2>
+    <p class="section-lede">Each clip is one episode from the evaluation suites above, rendered in real time. Clips play when they scroll into view.</p>
+    <div class="gallery bleed">
+      <figure class="clip">
+        <video src="assets/video/slot1.mp4" poster="assets/video/slot1.webp" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Slot 1, nominal appearance</b><span class="res ok">Success · 94% poured · 0% spilled</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <video src="assets/video/slot3.mp4" poster="assets/video/slot3.webp" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Slot 3, nominal appearance</b><span class="res ok">Success · 97% poured · 0% spilled</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <video src="assets/video/randomized.mp4" poster="assets/video/randomized.webp" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>Slot 2, randomized appearance</b><span class="res ok">Success · 96% poured · 0% spilled</span>
+          <span class="clip-note">Table, arm and lighting colors, camera mount and depth noise are all randomized.</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <video src="assets/video/failure.mp4" poster="assets/video/failure.webp" muted loop playsinline preload="none" controls></video>
+        <figcaption><b>A failure: slot 2, randomized appearance</b><span class="res bad">Failure · 0% poured · 21% spilled</span>
+          <span class="clip-note">Grasp, lift and carry go fine. The stream lands just outside the dish wall, and the episode stops when spill passes 20%.
+            The clip cuts to a close-up when pouring starts.</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== LIMITS ============================== -->
+<section id="limits">
+  <div class="wrap">
+    <p class="eyebrow">Honest limits</p>
+    <h2>What didn't work, and what's missing</h2>
+    <div class="cards2">
+      <div class="card">
+        <h3>Didn't work</h3>
+        <ul>
+          <li><b>PPO fine-tuning added nothing.</b> 32 updates with the teacher's critic left validation success at 22/24 (one dip to 20/24); episodes got
+            shorter, but less water was poured. The budget was small, so this says little about the method in general.</li>
+          <li><b>Mount error outside the training range breaks it.</b> Success falls to 43/60 at twice the range and 24/60 at three times.</li>
+          <li><b>The remaining failures are unexplained.</b> All four are in the pour, and the dish-position estimate accounts for only one.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Not covered</h3>
+        <ul>
+          <li><b>Simulation only.</b> The liquid is analytical (no sloshing, no droplets), and the depth model copies how stereo fails on clear plastic
+            without being fitted to a real Gemini 305.</li>
+          <li><b>Small evaluation.</b> With 60 episodes per suite, differences under about 10 points are not resolved. We did not retrain without the
+            validity channel, refreshes or memory head, so their separate effects are untested.</li>
+          <li><b>Narrow task.</b> One tube, water only, a fixed rack, and the policy pours everything rather than a chosen volume.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="next"><b>Next: hardware.</b> Measure the printed bracket against the ±8 mm / ±2° training range, check the object and memory heads on recorded real
+      images, then run at low speed with an empty tube before adding water.</p>
+  </div>
+</section>
+
+<!-- ============================== PARTS ============================== -->
+<section id="parts">
+  <div class="wrap">
+    <p class="eyebrow">Print your own</p>
+    <h2>3D-printable labware and camera mount</h2>
+    <p class="section-lede">The simulator renders the rack and dish from the same meshes we print, so a printed copy matches the training geometry. Drag to
+      rotate, scroll to zoom.</p>
+    <div class="parts bleed">
+      <div class="parts-tabs" role="tablist" aria-label="Printable parts">
+        <button role="tab" type="button" aria-selected="true" data-part="rack">Tube rack</button>
+        <button role="tab" type="button" aria-selected="false" data-part="dish">Dish</button>
+        <button role="tab" type="button" aria-selected="false" data-part="mount">Camera mount</button>
+      </div>
+      <div class="parts-body">
+        <div class="stl-stage" id="stl-stage">
+          <img class="stl-fallback" id="stl-fallback" src="assets/img/setup_rack.webp" alt="Rendered tube rack" width="900" height="900">
+          <p class="stl-status" id="stl-status" role="status">Loading 3D viewer…</p>
+        </div>
+        <div class="parts-info" id="parts-info">
+          <h3 id="part-name">Tube rack</h3>
+          <p id="part-desc">Three slots at 65 mm pitch for 50 mL conical tubes, with 3.5 mm of radial clearance. A lower deck catches the conical
+            bottom.</p>
+          <p class="dims" id="part-dims">180 × 48 × 62.5 mm</p>
+          <a class="dl" id="part-dl" href="assets/stl/tube_rack_65mm.stl" download>Download STL ↓</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>Tianwei Bao, Connor Nieh, and Alec Cambre · Intro to Robotics final project, Duke University, 2026.</p>
+    <p class="muted">All results are from simulation in MuJoCo. Robot model: AgileX PiPER-X. Camera model: Orbbec Gemini 305.</p>
+  </div>
+</footer>
+
+<script src="js/charts.js"></script>
+<script src="js/site.js"></script>
+<script type="module" src="js/stl-viewer.js"></script>
+</body>
+</html>
