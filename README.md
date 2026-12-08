@@ -13,9 +13,9 @@ css/site.css           styles
 js/site.js             video readout, episode viewer, gallery autoplay, part tabs, nav
 js/charts.js           SVG charts from assets/data/results.json
 js/stl-viewer.js       three.js STL viewer (ES module)
-assets/video/          episode clips (H.264, 50 fps) and poster frames
+assets/video/          sim episode clips (H.264, 50 fps), real-robot clips (real_slot*, 4× speed) and poster frames
 assets/scrub/slot2/    per-step frames for the "See what the robot sees" viewer
-assets/img/            setup close-ups, randomized wrist views, og.jpg (link-preview image, a frame of hero.mp4)
+assets/img/            setup close-ups, real setup photo, randomized wrist views, og.jpg (link-preview image, a frame of hero.mp4)
 assets/stl/            printable rack, dish and camera mount
 assets/data/           clips.json (per-frame phase/poured/spilled), results.json (chart data)
 ```
@@ -38,6 +38,7 @@ Run from the main project repository (`intro2robo_final`), which has the simulat
 conda activate mujoco
 MUJOCO_GL=egl python scripts/site/render_site_media.py   # videos, viewer frames, stills (~1 min on GPU)
 python scripts/site/export_site_data.py                  # chart data, STLs
+python scripts/site/process_real_media.py                # real-robot clips and photo from sim2real/ (cut, 4×, metadata stripped)
 ```
 
 Every clip is a held-out episode from `scripts/paper_figs/paper_evals.py` (same seeds), so its outcome matches the

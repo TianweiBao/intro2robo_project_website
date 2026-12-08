@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learning Eye-in-Hand RGB-D Pick-and-Pour with Transparent Labware</title>
-<meta name="description" content="A 6-DoF arm picks a water-filled tube out of a rack and pours it into a dish using only a wrist RGB-D camera. Trained in simulation; 116 of 120 held-out episodes succeed.">
+<meta name="description" content="A 6-DoF arm picks a water-filled tube out of a rack and pours it into a dish using only a wrist RGB-D camera. Trained in simulation, where 116 of 120 held-out episodes succeed, and run on the real arm.">
 <meta property="og:title" content="Learning Eye-in-Hand RGB-D Pick-and-Pour with Transparent Labware">
-<meta property="og:description" content="A wrist-camera robot policy that picks up a clear tube of water and pours it into a dish. Trained in MuJoCo with a privileged teacher and DAgger.">
+<meta property="og:description" content="A wrist-camera robot policy that picks up a clear tube of water and pours it into a dish. Trained in MuJoCo with a privileged teacher and DAgger, then run on the real arm.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tianweibao.github.io/intro2robo_project_website/">
 <meta property="og:image" content="https://tianweibao.github.io/intro2robo_project_website/assets/img/og.jpg">
@@ -35,6 +35,7 @@
       <a href="#method">Method</a>
       <a href="#results">Results</a>
       <a href="#videos">Videos</a>
+      <a href="#real">Real robot</a>
       <a href="#parts">3D parts</a>
     </nav>
   </div>
@@ -51,7 +52,7 @@
       <dt>Affiliation</dt><dd>Duke University, Mechanical Engineering and Materials Science</dd>
       <dt>Course</dt><dd>Intro to Robotics, final project, 2026</dd>
       <dt>Code</dt><dd><a href="https://github.com/TianweiBao/intro2robo_final">github.com/TianweiBao/intro2robo_final</a></dd>
-      <dt>Videos</dt><dd><a href="#videos">more episodes ↓</a></dd>
+      <dt>Videos</dt><dd><a href="#videos">simulation ↓</a> · <a href="#real">real robot ↓</a></dd>
     </dl>
   </div>
 
@@ -96,7 +97,7 @@
       <div class="stat"><div class="stat-v">0</div><div class="stat-l">dropped tubes or collisions by the student in 120 held-out episodes</div></div>
       <div class="stat"><div class="stat-v">5.9<span> s</span></div><div class="stat-l">average time from first look to finished pour</div></div>
     </div>
-    <p class="note">All results are from simulation (MuJoCo). The policy has not been run on the real arm yet.</p>
+    <p class="note">These numbers are from simulation (MuJoCo). On the real arm the policy has so far done three dry runs, one per slot: <a href="#real">see the videos</a>.</p>
   </div>
 </section>
 
@@ -516,6 +517,49 @@
   </div>
 </section>
 
+<!-- ============================== REAL ROBOT ============================== -->
+<section id="real">
+  <div class="wrap">
+    <p class="eyebrow">Sim to real</p>
+    <h2>The same policy on the real arm</h2>
+    <p class="section-lede">We ran the student policy, trained only in simulation, on the physical PiPER-X in closed loop: every step it acts on the real
+      wrist RGB-D image and the arm's joint readings, and nothing else. Below are three demonstration runs, one per rack slot. For safety they are
+      dry runs with an empty tube, and the arm moves at reduced speed: about half a minute from the ready pose to the end of the pour, against
+      about 6 seconds in simulation.</p>
+    <div class="gallery bleed">
+      <figure class="clip">
+        <img src="assets/img/real_setup.webp" alt="The PiPER-X arm with an orange printed camera bracket on its wrist, next to the orange printed dish and a rack holding one clear tube" loading="lazy" width="1600" height="900">
+        <figcaption><b>The hardware</b><span class="clip-note">AgileX PiPER-X with the Orbbec Gemini 305 in the printed wrist bracket, the printed rack and dish,
+          and a 50 mL tube in one slot.</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <div class="clip-frame">
+          <video src="assets/video/real_slot1.mp4" poster="assets/video/real_slot1.webp" muted loop playsinline preload="none" controls></video>
+          <span class="speed-tag" aria-hidden="true">4×</span>
+        </div>
+        <figcaption><b>Slot nearest the dish</b><span class="clip-meta">grasp → lift → carry → pour · 4× speed</span>
+          <span class="clip-note">The recording starts just after the arm began moving.</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <div class="clip-frame">
+          <video src="assets/video/real_slot2.mp4" poster="assets/video/real_slot2.webp" muted loop playsinline preload="none" controls></video>
+          <span class="speed-tag" aria-hidden="true">4×</span>
+        </div>
+        <figcaption><b>Middle slot</b><span class="clip-meta">grasp → lift → carry → pour · 4× speed</span></figcaption>
+      </figure>
+      <figure class="clip">
+        <div class="clip-frame">
+          <video src="assets/video/real_slot3.mp4" poster="assets/video/real_slot3.webp" muted loop playsinline preload="none" controls></video>
+          <span class="speed-tag" aria-hidden="true">4×</span>
+        </div>
+        <figcaption><b>Slot farthest from the dish</b><span class="clip-meta">grasp → lift → carry → pour · 4× speed</span></figcaption>
+      </figure>
+    </div>
+    <p class="caption">Each clip ends with the pour. In all three runs the policy finds the tube, grasps, lifts and carries it, and tips it over the dish
+      using real camera images. Three runs are not enough to measure a success rate, and pouring real water is still untested.</p>
+  </div>
+</section>
+
 <!-- ============================== LIMITS ============================== -->
 <section id="limits">
   <div class="wrap">
@@ -534,7 +578,8 @@
       <div class="card">
         <h3>Not covered</h3>
         <ul>
-          <li><b>Simulation only.</b> The liquid is analytical (no sloshing, no droplets), and the depth model copies how stereo fails on clear plastic
+          <li><b>Little real-world testing.</b> On the real arm there are three dry runs: no water, reduced speed, one run per slot, so no success
+            rate. In simulation the liquid is analytical (no sloshing, no droplets), and the depth model copies how stereo fails on clear plastic
             without being fitted to a real Gemini 305.</li>
           <li><b>Small evaluation.</b> With 60 episodes per suite, differences under about 10 points are not resolved. We did not retrain without the
             validity channel, refreshes or memory head, so their separate effects are untested.</li>
@@ -542,8 +587,8 @@
         </ul>
       </div>
     </div>
-    <p class="next"><b>Next: hardware.</b> Measure the printed bracket against the ±8 mm / ±2° training range, check the object and memory heads on recorded real
-      images, then run at low speed with an empty tube before adding water.</p>
+    <p class="next"><b>Next on hardware:</b> pour real water, bring the speed up toward the simulated one, run enough trials per slot to report a
+      success rate, and check the object and memory heads on recorded real images.</p>
   </div>
 </section>
 
@@ -569,7 +614,7 @@
           <h3 id="part-name">Tube rack</h3>
           <p id="part-desc">Three slots at 65 mm pitch for 50 mL conical tubes, with 3.5 mm of radial clearance. A lower deck catches the conical
             bottom.</p>
-          <p class="dims" id="part-dims">180 × 48 × 62.5 mm</p>
+          <p class="dims" id="part-dims">210 × 78 × 62.5 mm (180 × 48 mm body + 15 mm tape flange)</p>
           <a class="dl" id="part-dl" href="assets/stl/tube_rack_65mm.stl" download>Download STL ↓</a>
         </div>
       </div>
@@ -582,7 +627,7 @@
 <footer class="footer">
   <div class="wrap">
     <p>Tianwei Bao, Connor Nieh, and Alec Cambre · Intro to Robotics final project, Duke University, 2026.</p>
-    <p class="muted">All results are from simulation in MuJoCo. Robot model: AgileX PiPER-X. Camera model: Orbbec Gemini 305.</p>
+    <p class="muted">Quantitative results are from simulation in MuJoCo; the real-robot clips are dry runs with an empty tube. Robot model: AgileX PiPER-X. Camera model: Orbbec Gemini 305.</p>
   </div>
 </footer>
 

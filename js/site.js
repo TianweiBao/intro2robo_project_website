@@ -146,10 +146,10 @@
   (function parts() {
     const PARTS = {
       rack: { name: "Tube rack", url: "assets/stl/tube_rack_65mm.stl", img: "assets/img/setup_rack.webp", color: 0xfc9a32,
-        dims: "180 × 48 × 62.5 mm",
+        dims: "210 × 78 × 62.5 mm (180 × 48 mm body + 15 mm tape flange)",
         desc: "Three slots at 65 mm pitch for 50 mL conical tubes, with 3.5 mm of radial clearance. A lower deck catches the conical bottom." },
       dish: { name: "Dish", url: "assets/stl/pour_dish_70mm.stl", img: "assets/img/setup_dish.webp", color: 0xfc9a32,
-        dims: "Ø70 mm, 45 mm tall",
+        dims: "Ø70 mm body (Ø100 mm tape flange), 45 mm tall",
         desc: "The pouring target. Water that lands inside it counts as poured; anything else counts as spilled." },
       mount: { name: "Camera mount", url: "assets/stl/gemini305_wrist_mount.stl", img: "assets/img/setup_gripper.webp", color: 0x3a3a3a,
         dims: "64 × 80 × 48 mm",

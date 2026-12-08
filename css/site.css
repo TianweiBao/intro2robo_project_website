@@ -313,6 +313,10 @@ summary:hover { text-decoration: underline; text-underline-offset: 4px; }
 .clip .res.ok::before { background: var(--good); }
 .clip .res.bad::before { background: var(--bad); }
 .clip-note { color: var(--ink-2); font-size: 0.9rem; }
+.clip-frame { position: relative; }
+.clip > img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #b9bec6; }
+.clip-meta { font: 12px/1.5 var(--mono); }
+.speed-tag { position: absolute; left: 10px; top: 10px; font: 11.5px/1.4 var(--mono); background: var(--yellow); color: var(--ink); padding: 2px 7px; pointer-events: none; }
 
 /* ---------------------------------------------------------------- parts */
 .parts { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--card); box-shadow: 0 8px 16px var(--rule); }
