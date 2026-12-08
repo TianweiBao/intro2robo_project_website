@@ -20,6 +20,11 @@ assets/stl/            printable rack, dish and camera mount
 assets/data/           clips.json (per-frame phase/poured/spilled), results.json (chart data)
 ```
 
+## Updating
+
+GitHub Pages lets browsers cache files for 10 minutes. After changing `css/` or `js/`, bump the `?v=` tag on their links in
+`index.html` so visitors get the new files as soon as the page itself refreshes.
+
 ## Preview locally
 
 The page fetches JSON, so open it through a server rather than as a file:
