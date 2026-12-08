@@ -560,38 +560,6 @@
   </div>
 </section>
 
-<!-- ============================== LIMITS ============================== -->
-<section id="limits">
-  <div class="wrap">
-    <p class="eyebrow">Honest limits</p>
-    <h2>What didn't work, and what's missing</h2>
-    <div class="cards2">
-      <div class="card">
-        <h3>Didn't work</h3>
-        <ul>
-          <li><b>PPO fine-tuning added nothing.</b> 32 updates with the teacher's critic left validation success at 22/24 (one dip to 20/24); episodes got
-            shorter, but less water was poured. The budget was small, so this says little about the method in general.</li>
-          <li><b>Mount error outside the training range breaks it.</b> Success falls to 43/60 at twice the range and 24/60 at three times.</li>
-          <li><b>The remaining failures are unexplained.</b> All four are in the pour, and the dish-position estimate accounts for only one.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Not covered</h3>
-        <ul>
-          <li><b>Little real-world testing.</b> On the real arm there are three dry runs: no water, reduced speed, one run per slot, so no success
-            rate. In simulation the liquid is analytical (no sloshing, no droplets), and the depth model copies how stereo fails on clear plastic
-            without being fitted to a real Gemini 305.</li>
-          <li><b>Small evaluation.</b> With 60 episodes per suite, differences under about 10 points are not resolved. We did not retrain without the
-            validity channel, refreshes or memory head, so their separate effects are untested.</li>
-          <li><b>Narrow task.</b> One tube, water only, a fixed rack, and the policy pours everything rather than a chosen volume.</li>
-        </ul>
-      </div>
-    </div>
-    <p class="next"><b>Next on hardware:</b> pour real water, bring the speed up toward the simulated one, run enough trials per slot to report a
-      success rate, and check the object and memory heads on recorded real images.</p>
-  </div>
-</section>
-
 <!-- ============================== PARTS ============================== -->
 <section id="parts">
   <div class="wrap">

@@ -151,7 +151,7 @@
       dish: { name: "Dish", url: "assets/stl/pour_dish_70mm.stl", img: "assets/img/setup_dish.webp", color: 0xfc9a32,
         dims: "Ø70 mm body (Ø100 mm tape flange), 45 mm tall",
         desc: "The pouring target. Water that lands inside it counts as poured; anything else counts as spilled." },
-      mount: { name: "Camera mount", url: "assets/stl/gemini305_wrist_mount.stl", img: "assets/img/setup_gripper.webp", color: 0x3a3a3a,
+      mount: { name: "Camera mount", url: "assets/stl/gemini305_wrist_mount.stl", img: "assets/img/setup_gripper.webp", color: 0xfc9a32,
         dims: "64 × 80 × 48 mm",
         desc: "Holds the Orbbec Gemini 305 on top of the PiPER-X gripper, tilted 18° toward the fingertips. The policy only works if the printed bracket puts the camera within about ±8 mm and ±2° of this pose." },
     };
